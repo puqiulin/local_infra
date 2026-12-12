@@ -1,0 +1,98 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  kafka:
+    profiles: ["dev"]
+    image: apache/kafka@sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837
+    container_name: kafka
+    restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+    ports:
+      - "127.0.0.1:29092:29092"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/kafka:/var/lib/kafka/data
+    networks:
+      - local-infra
+
+  kafka-exporter:
+    profiles: ["dev"]
+    image: danielqsj/kafka-exporter@sha256:a51b280b55a763deaa1bc5024310bc2954995d9160014d7445055dac6a090868
+    container_name: kafka_exporter
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    command: ["--kafka.server=kafka:9092"]
+    depends_on:
+      - kafka
+    networks:
+      - local-infra
+
+  kafka-ui:
+    profiles: ["dev"]
+    image: provectuslabs/kafka-ui@sha256:8f2ff02d64b0a7a2b71b6b3b3148b85f66d00ec20ad40c30bdcd415d46d31818
+    container_name: kafka_ui
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - "127.0.0.1:8084:8080"
+    depends_on:
+      - kafka
+    networks:
+      - local-infra
+
+  jenkins:
+    profiles: ["dev"]
+    image: jenkins/jenkins@sha256:f4f65e6cd1405cd889b7f5ac33f9d5cdc2a099de6b87fe8a3933b9c5d53d1d02
+    container_name: jenkins
+    restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
+    environment:
+      JENKINS_OPTS: "--httpPort=8085"
+      JAVA_OPTS: >-
+        -Djenkins.install.runSetupWizard=false
+    ports:
+      - "127.0.0.1:8085:8085"
+      - "127.0.0.1:50000:50000"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/jenkins:/var/jenkins_home
+    networks:
+      - local-infra
+
+  zot:
+    profiles: ["dev"]
+    image: ghcr.io/project-zot/zot@sha256:6f7bf2b8e43437c7c3a121bc80214845c85f27321e66f2ff4be6bf4220775fd7
+    container_name: zot
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:8086:5000"
+    volumes:
+      - ./zot/config.json:/etc/zot/config.json:ro
+      - ${DATA_ROOT:-/srv/appdata}/zot:/var/lib/registry
+    networks:
+      - local-infra

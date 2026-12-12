@@ -1,9 +1,9 @@
 .env
 .env.*
+.idea/
 zot/data/
 prometheus/uptime_kuma.key
 .DS_Store
 
-
-#Ignore vscode AI rules
+# Ignore vscode AI rules
 .github/instructions/codacy.instructions.md

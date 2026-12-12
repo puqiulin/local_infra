@@ -1,8 +1,17 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
 services:
   lunatv:
+    profiles: ["media"]
     image: ${LUNATV_IMAGE:-ghcr.io/moontechlab/lunatv@sha256:6442e3006720eaf65e3fcf9b9238120d6317a7961aec96f00b02a7fffcea1f0e}
     container_name: lunatv
     restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
     ports:
       - "127.0.0.1:3004:3000"
     environment:
@@ -11,7 +20,7 @@ services:
       NEXT_PUBLIC_STORAGE_TYPE: kvrocks
       KVROCKS_URL: redis://lunatv-kvrocks:6666
       NEXT_PUBLIC_SITE_NAME: LunaTV
-      SITE_BASE: http://8.137.169.225:18080
+      SITE_BASE: ${LUNATV_SITE_BASE:-http://127.0.0.1:3004}
     depends_on:
       lunatv-kvrocks:
         condition: service_healthy
@@ -23,18 +32,16 @@ services:
       start_period: 60s
     networks:
       - lunatv
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
 
   lunatv-kvrocks:
+    profiles: ["media"]
     image: ${LUNATV_KVROCKS_IMAGE:-apache/kvrocks@sha256:9e632c317c83c80d92f1c9d22ac6aa9f64d149e1f04ff2af5f15a5768a01c4b7}
     container_name: lunatv-kvrocks
     restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
     volumes:
-      - lunatv_kvrocks_data:/var/lib/kvrocks
+      - ${DATA_ROOT:-/srv/appdata}/lunatv-kvrocks:/var/lib/kvrocks
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -p 6666 ping | grep -q PONG"]
       interval: 10s
@@ -43,15 +50,7 @@ services:
       start_period: 20s
     networks:
       - lunatv
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
 
 networks:
   lunatv:
     driver: bridge
-
-volumes:
-  lunatv_kvrocks_data:

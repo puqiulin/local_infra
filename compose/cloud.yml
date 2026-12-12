@@ -1,0 +1,106 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  nextcloud:
+    profiles: ["cloud"]
+    image: nextcloud@sha256:73280a6f559e9a6c96e012324086ff63af7ccfbed260f71f17738e5494375052
+    container_name: nextcloud
+    restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD:?NEXTCLOUD_DB_PASSWORD must be set}
+      REDIS_HOST: redis
+      REDIS_HOST_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${NEXTCLOUD_TRUSTED_DOMAINS:-localhost 127.0.0.1}
+      PHP_UPLOAD_LIMIT: 1024G
+    ports:
+      - "127.0.0.1:8087:80"
+      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:8087:80"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/nextcloud:/var/www/html
+      - ${MEDIA_ROOT:-/srv/media}:/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - local-infra
+
+  nextcloud-cron:
+    profiles: ["cloud"]
+    image: nextcloud@sha256:73280a6f559e9a6c96e012324086ff63af7ccfbed260f71f17738e5494375052
+    container_name: nextcloud_cron
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+    entrypoint: /cron.sh
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/nextcloud:/var/www/html
+      - ${MEDIA_ROOT:-/srv/media}:/media
+    depends_on:
+      - nextcloud
+    networks:
+      - local-infra
+
+  seaweedfs-master:
+    profiles: ["cloud"]
+    image: chrislusf/seaweedfs@sha256:c7d6c721b30ae711db766bbbfd40192776e263d4e51e22f57baef7bef93c12c6
+    container_name: seaweedfs-master
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    command: master -ip=seaweedfs-master -port=9333 -metricsPort=9324
+    ports:
+      - "127.0.0.1:9333:9333"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/seaweedfs/master:/data
+    networks:
+      - local-infra
+
+  seaweedfs-volume:
+    profiles: ["cloud"]
+    image: chrislusf/seaweedfs@sha256:c7d6c721b30ae711db766bbbfd40192776e263d4e51e22f57baef7bef93c12c6
+    container_name: seaweedfs-volume
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+    command: volume -mserver=seaweedfs-master:9333 -port=8082 -ip=seaweedfs-volume -max=100 -metricsPort=9325
+    ports:
+      - "127.0.0.1:8082:8082"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/seaweedfs/volume:/data
+    depends_on:
+      - seaweedfs-master
+    networks:
+      - local-infra
+
+  seaweedfs-filer:
+    profiles: ["cloud"]
+    image: chrislusf/seaweedfs@sha256:c7d6c721b30ae711db766bbbfd40192776e263d4e51e22f57baef7bef93c12c6
+    container_name: seaweedfs-filer
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+    entrypoint: /etc/seaweedfs/filer-entrypoint.sh
+    environment:
+      SEAWEEDFS_S3_ACCESS_KEY: ${SEAWEEDFS_S3_ACCESS_KEY}
+      SEAWEEDFS_S3_SECRET_KEY: ${SEAWEEDFS_S3_SECRET_KEY}
+    ports:
+      - "127.0.0.1:8888:8888"
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - ./seaweedfs/filer-entrypoint.sh:/etc/seaweedfs/filer-entrypoint.sh:ro
+    depends_on:
+      - seaweedfs-master
+      - seaweedfs-volume
+    networks:
+      - local-infra

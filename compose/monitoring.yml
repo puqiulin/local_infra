@@ -1,0 +1,214 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana@sha256:121a7a9ece6dc10b969f1f96eed64b4f07dfac0d0b8abc070f7cb83bbde86f63
+    container_name: grafana
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:?GF_SECURITY_ADMIN_PASSWORD must be set}
+      GF_METRICS_ENABLED: "true"
+      GF_SERVER_ROOT_URL: ${GF_SERVER_ROOT_URL:-http://localhost:3003}
+      GF_SERVER_DOMAIN: ${GF_SERVER_DOMAIN:-localhost}
+      GF_SERVER_PROTOCOL: ${GF_SERVER_PROTOCOL:-http}
+      GF_SERVER_SERVE_FROM_SUB_PATH: "false"
+    ports:
+      - "127.0.0.1:3003:3000"
+      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:3003:3000"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+      - loki
+    networks:
+      - local-infra
+
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus@sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893
+    container_name: prometheus
+    restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}"
+      - "--web.enable-lifecycle"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/prometheus:/prometheus
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/uptime_kuma.key:/etc/prometheus/uptime_kuma.key:ro
+    networks:
+      - local-infra
+
+  uptime-kuma:
+    profiles: ["monitoring"]
+    image: louislam/uptime-kuma@sha256:3d632903e6af34139a37f18055c4f1bfd9b7205ae1138f1e5e8940ddc1d176f9
+    container_name: uptime_kuma
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:3002:3001"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/uptime-kuma:/app/data
+    networks:
+      - local-infra
+
+  loki:
+    profiles: ["monitoring"]
+    image: grafana/loki@sha256:70b9f699fc9bb868b62f1cfd4f787dfa50242f1fd92e6089787d5d7daea75fe8
+    container_name: loki
+    restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
+    command: ["-config.file=/etc/loki/loki-config.yml"]
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/loki:/loki
+      - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+    networks:
+      - local-infra
+
+  alloy:
+    profiles: ["monitoring"]
+    image: grafana/alloy@sha256:491b0578c04983fd54fe99b587b6fab4404dc46d0dc16677bd6b00cc1140b308
+    container_name: alloy
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    ports:
+      - "127.0.0.1:12345:12345"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/alloy:/var/lib/alloy/data
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+    depends_on:
+      - loki
+    networks:
+      - local-infra
+
+  promtail:
+    profiles: ["legacy-promtail"]
+    image: grafana/promtail@sha256:6cfa64ec432b24a912d640e2edb940eeae2666f61861a66c121d763dd7241381
+    container_name: promtail
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *default-logging
+    command: ["-config.file=/etc/promtail/promtail-config.yml"]
+    ports:
+      - "127.0.0.1:9080:9080"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/promtail:/run/promtail
+      - ./promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    networks:
+      - local-infra
+
+  log_generator:
+    profiles: ["debug"]
+    build:
+      context: ./samples/log-generator
+    container_name: log-generator
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    environment:
+      SERVICE_NAME: log-generator
+      LOG_INTERVAL: "2"
+    depends_on:
+      - alloy
+    networks:
+      - local-infra
+
+  postgres_exporter:
+    profiles: ["monitoring"]
+    image: prometheuscommunity/postgres-exporter@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
+    container_name: postgres_exporter
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    environment:
+      DATA_SOURCE_NAME: ${POSTGRES_EXPORTER_DSN}
+    depends_on:
+      - postgres
+    networks:
+      - local-infra
+
+  redis_exporter:
+    profiles: ["monitoring"]
+    image: oliver006/redis_exporter@sha256:2e9795be900db073e9475fdb9c5124db309b07a3e4e75a1770705cb03be1a1c8
+    container_name: redis_exporter
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+    command: ["--redis.addr=redis://redis:6379"]
+    depends_on:
+      - redis
+    networks:
+      - local-infra
+
+  node_exporter:
+    profiles: ["monitoring"]
+    image: prom/node-exporter@sha256:e9cff4fc67b1818f8c97adb115b9f12c9a54b533de86765d4a0effc01b357205
+    container_name: node_exporter
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--path.rootfs=/host/root"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($|/)"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+    networks:
+      - local-infra
+
+  cadvisor:
+    profiles: ["monitoring"]
+    image: gcr.io/cadvisor/cadvisor:v0.47.2
+    container_name: cadvisor
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    command:
+      - "--docker_only=true"
+      - "--store_container_labels=true"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /etc/machine-id:/etc/machine-id:ro
+    networks:
+      - local-infra

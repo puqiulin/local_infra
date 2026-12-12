@@ -1,0 +1,125 @@
+# Optional host-level monitoring & proxy services (Beszel, Komari, v2rayA).
+# Disabled by default in COMPOSE_PROFILES on hosts that already run these in standalone directories.
+# Enable by adding "host-edge" to COMPOSE_PROFILES when bootstrapping a new machine.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  beszel:
+    profiles: ["host-edge"]
+    image: henrygd/beszel:0.21.1
+    container_name: beszel
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      APP_URL: ${BESZEL_APP_URL:-http://127.0.0.1:8090}
+      DISABLE_SSH: "true"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/beszel:/beszel_data
+    healthcheck:
+      test: ["CMD", "/beszel", "health", "--url", "http://localhost:8090"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  komari:
+    profiles: ["host-edge"]
+    image: ghcr.io/komari-monitor/komari:1.6.1
+    container_name: komari
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:25774:25774"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/komari:/app/data
+
+  beszel-agent:
+    profiles: ["host-edge"]
+    image: henrygd/beszel-agent:0.21.1
+    container_name: beszel-agent
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    network_mode: host
+    pid: host
+    user: "${PUID:-1000}:${PGID:-1000}"
+    group_add:
+      - "${DOCKER_GID:-110}"
+    environment:
+      KEY: ${BESZEL_AGENT_KEY:-}
+      TOKEN: ${BESZEL_AGENT_TOKEN:-}
+      HUB_URL: ${BESZEL_HUB_URL:-http://127.0.0.1:8090}
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/beszel-agent:/var/lib/beszel-agent
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/agent", "health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  komari-agent:
+    profiles: ["host-edge"]
+    image: ghcr.io/komari-monitor/komari-agent:1.5.11
+    container_name: komari-agent
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    network_mode: host
+    pid: host
+    user: "${PUID:-1000}:${PGID:-1000}"
+    command: ["--config", "/config/agent.json"]
+    environment:
+      HOST_PROC: /host/proc
+      HOST_SYS: /host/sys
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/komari-agent/agent.json:/config/agent.json:ro
+      - ${DATA_ROOT:-/srv/appdata}/komari-agent/data:/app/data
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+      - /etc/os-release:/etc/os-release:ro
+      - /etc/ssl/certs:/etc/ssl/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  v2raya:
+    profiles: ["host-edge"]
+    image: mzz2017/v2raya@sha256:c2c4df7ed2560194fcb4e9d52aca6d9c41b983ef1b32887e3fcc709c1d68c0d9
+    container_name: v2raya
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    privileged: true
+    network_mode: host
+    environment:
+      V2RAYA_LOG_FILE: /tmp/v2raya.log
+      V2RAYA_V2RAY_BIN: /usr/bin/v2raya_core
+      V2RAYA_NFTABLES_SUPPORT: "off"
+      IPTABLES_MODE: nft
+      V2RAYA_ADDRESS: "${LAN_BIND_IP:-127.0.0.1}:2017"
+    volumes:
+      - /lib/modules:/lib/modules:ro
+      - /etc/resolv.conf:/etc/resolv.conf:ro
+      - ${DATA_ROOT:-/srv/appdata}/v2raya:/etc/v2raya

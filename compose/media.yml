@@ -1,0 +1,104 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  jellyfin:
+    profiles: ["media"]
+    image: ghcr.io/jellyfin/jellyfin:10.11.11.20260606-153911
+    container_name: jellyfin
+    restart: unless-stopped
+    mem_limit: 4g
+    logging: *default-logging
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      JELLYFIN_PublishedServerUrl: ${JELLYFIN_PUBLISHED_URL:-http://127.0.0.1:8096}
+    ports:
+      - "${LAN_BIND_IP:-127.0.0.1}:8096:8096/tcp"
+      - "${LAN_BIND_IP:-127.0.0.1}:7359:7359/udp"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/jellyfin/config:/config
+      - ${DATA_ROOT:-/srv/appdata}/jellyfin/cache:/cache
+      - ${MEDIA_ROOT:-/srv/media}:/media:ro
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - local-infra
+
+  qbittorrent:
+    profiles: ["media"]
+    image: lscr.io/linuxserver/qbittorrent:5.2.3_v2.0.13-ls469
+    container_name: qbittorrent
+    restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Asia/Shanghai}
+      WEBUI_PORT: ${QBITTORRENT_WEBUI_PORT:-8081}
+      TORRENTING_PORT: ${QBITTORRENT_TORRENTING_PORT:-6881}
+      UMASK: "007"
+    ports:
+      - "${LAN_BIND_IP:-127.0.0.1}:${QBITTORRENT_WEBUI_PORT:-8081}:${QBITTORRENT_WEBUI_PORT:-8081}/tcp"
+      - "${LAN_BIND_IP:-127.0.0.1}:${QBITTORRENT_TORRENTING_PORT:-6881}:${QBITTORRENT_TORRENTING_PORT:-6881}/tcp"
+      - "${LAN_BIND_IP:-127.0.0.1}:${QBITTORRENT_TORRENTING_PORT:-6881}:${QBITTORRENT_TORRENTING_PORT:-6881}/udp"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/qbittorrent:/config
+      - ${MEDIA_ROOT:-/srv/media}/downloads:/downloads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${QBITTORRENT_WEBUI_PORT:-8081}/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - local-infra
+
+  samba:
+    profiles: ["media"]
+    image: ghcr.io/servercontainers/samba:smbd-only-a3.24.1-s4.23.8-r0
+    container_name: samba
+    hostname: ${NODE_NAME:-beelink}
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    environment:
+      ACCOUNT_oneday: ${SMB_ACCOUNT_HASH:?SMB_ACCOUNT_HASH must be set}
+      UID_oneday: ${PUID:-1000}
+      FAIL_FAST: "1"
+      SAMBA_CONF_WORKGROUP: ${SMB_WORKGROUP:-WORKGROUP}
+      SAMBA_CONF_MAP_TO_GUEST: Never
+      SAMBA_GLOBAL_STANZA: >-
+        server min protocol = SMB2_10;
+        server max protocol = SMB3_11;
+        restrict anonymous = 2;
+        disable netbios = yes;
+        smb ports = 445
+      SAMBA_VOLUME_CONFIG_media: >-
+        [Media];
+        path = /shares/media;
+        valid users = oneday;
+        guest ok = no;
+        read only = no;
+        browseable = yes;
+        force user = oneday;
+        force group = oneday;
+        inherit acls = yes;
+        create mask = 0660;
+        force create mode = 0660;
+        directory mask = 0770;
+        force directory mode = 0770
+    ports:
+      - "${LAN_BIND_IP:-127.0.0.1}:445:445/tcp"
+    volumes:
+      - ${MEDIA_ROOT:-/srv/media}:/shares/media
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - local-infra

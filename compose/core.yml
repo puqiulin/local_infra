@@ -1,0 +1,133 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  postgres:
+    profiles: ["core"]
+    image: pgvector/pgvector:0.8.1-pg18-trixie
+    container_name: postgres
+    restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/postgres/data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-app}\" -d \"$${POSTGRES_DB:-app}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - local-infra
+
+  redis:
+    profiles: ["core"]
+    image: redis@sha256:2838d5524559494f6f1cd66e97e76b200d64a633a8614200620755ed395daf32
+    container_name: redis
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - local-infra
+
+  new-api:
+    profiles: ["core"]
+    image: calciumion/new-api@sha256:25f2e6528180675c3a6e68fb2e8d3f719321867cfd5ae8cf3ebd2f7c0a1d816e
+    container_name: new-api
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+    command: --log-dir /app/logs
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      SESSION_SECRET: ${NEW_API_SESSION_SECRET:?NEW_API_SESSION_SECRET must be set}
+      CRYPTO_SECRET: ${NEW_API_CRYPTO_SECRET:?NEW_API_CRYPTO_SECRET must be set}
+      TRUSTED_PROXIES: none
+      ERROR_LOG_ENABLED: "true"
+      BATCH_UPDATE_ENABLED: "true"
+      NODE_NAME: ${NODE_NAME:-beelink}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/new-api/data:/data
+      - ${DATA_ROOT:-/srv/appdata}/new-api/logs:/app/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/status | grep -q '\"success\":true'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - local-infra
+
+  portainer:
+    profiles: ["core"]
+    image: portainer/portainer-ce@sha256:f6bc23d1695530a609563fd65c180aaafec0fc02e019d5fc63d16b6fbe83addd
+    container_name: portainer
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DATA_ROOT:-/srv/appdata}/portainer:/data
+    networks:
+      - local-infra
+
+  homepage-docker-proxy:
+    profiles: ["core"]
+    image: ghcr.io/tecnativa/docker-socket-proxy@sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476
+    container_name: homepage_docker_proxy
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
+    environment:
+      CONTAINERS: "1"
+      SERVICES: "0"
+      TASKS: "0"
+      POST: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - local-infra
+
+  homepage:
+    profiles: ["core"]
+    image: ghcr.io/gethomepage/homepage@sha256:a0b71c8e757298d02560186bab9fbe3fc2d375c523a62cc1019177b37e48aa28
+    container_name: homepage
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: ${HOMEPAGE_ALLOWED_HOSTS:-localhost:3001,127.0.0.1:3001}
+      LOG_TARGETS: stdout
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - ./homepage/config:/app/config
+    depends_on:
+      - homepage-docker-proxy
+    networks:
+      - local-infra
