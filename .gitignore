@@ -1,4 +1,5 @@
 .env
+.env.*
 zot/data/
 prometheus/uptime_kuma.key
 .DS_Store

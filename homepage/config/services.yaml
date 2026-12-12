@@ -1,4 +1,10 @@
 - Applications:
+    - LunaTV:
+        icon: mdi-television-play
+        href: http://8.137.169.225:18080
+        description: LunaTV via cd FRP
+        server: local
+        container: lunatv
     - Nextcloud:
         icon: nextcloud.png
         href: http://8.137.169.225:7008

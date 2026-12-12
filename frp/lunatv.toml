@@ -1,0 +1,12 @@
+[[proxies]]
+name = "lunatv"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 3004
+remotePort = 7012
+
+healthCheck.type = "http"
+healthCheck.path = "/login"
+healthCheck.intervalSeconds = 10
+healthCheck.maxFailed = 3
+healthCheck.timeoutSeconds = 3

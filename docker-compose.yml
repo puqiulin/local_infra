@@ -1,3 +1,6 @@
+include:
+  - docker-compose.lunatv.yml
+
 services:
   postgres:
     image: pgvector/pgvector:0.8.1-pg18-trixie
@@ -34,27 +37,6 @@ services:
     networks:
       - local-infra
 
-  nextcloud-db:
-    profiles: ["nextcloud-mariadb-rollback"]
-    image: mariadb:11.4
-    container_name: nextcloud_db
-    restart: unless-stopped
-    command: ["--transaction-isolation=READ-COMMITTED", "--binlog-format=ROW"]
-    environment:
-      MYSQL_DATABASE: nextcloud
-      MYSQL_USER: nextcloud
-      MYSQL_PASSWORD: ${NEXTCLOUD_DB_PASSWORD:?NEXTCLOUD_DB_PASSWORD must be set}
-      MYSQL_ROOT_PASSWORD: ${NEXTCLOUD_DB_ROOT_PASSWORD:?NEXTCLOUD_DB_ROOT_PASSWORD must be set}
-    volumes:
-      - nextcloud_db_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    networks:
-      - local-infra
-
   nextcloud:
     image: nextcloud:stable-apache
     container_name: nextcloud
@@ -70,8 +52,10 @@ services:
       PHP_UPLOAD_LIMIT: 1024G
     ports:
       - "127.0.0.1:8087:80"
+      - "192.168.1.202:8087:80"
     volumes:
       - nextcloud_data:/var/www/html
+      - ${MEDIA_ROOT:-/srv/media}:/media
     depends_on:
       postgres:
         condition: service_healthy
@@ -87,8 +71,103 @@ services:
     entrypoint: /cron.sh
     volumes:
       - nextcloud_data:/var/www/html
+      - ${MEDIA_ROOT:-/srv/media}:/media
     depends_on:
       - nextcloud
+    networks:
+      - local-infra
+
+  jellyfin:
+    image: ghcr.io/jellyfin/jellyfin:10.11.11.20260606-153911
+    container_name: jellyfin
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    group_add:
+      - "${VIDEO_GID:-44}"
+      - "${RENDER_GID:-992}"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      JELLYFIN_PublishedServerUrl: ${JELLYFIN_PUBLISHED_URL:-http://127.0.0.1:8096}
+    ports:
+      - "${MEDIA_BIND_IP:-127.0.0.1}:8096:8096/tcp"
+      - "${MEDIA_BIND_IP:-127.0.0.1}:7359:7359/udp"
+    volumes:
+      - jellyfin_config:/config
+      - jellyfin_cache:/cache
+      - ${MEDIA_ROOT:-/srv/media}:/media:ro
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - local-infra
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:5.2.3_v2.0.13-ls469
+    container_name: qbittorrent
+    restart: unless-stopped
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Asia/Shanghai}
+      WEBUI_PORT: ${QBITTORRENT_WEBUI_PORT:-8081}
+      TORRENTING_PORT: ${QBITTORRENT_TORRENTING_PORT:-6881}
+      UMASK: "007"
+    ports:
+      - "${MEDIA_BIND_IP:-127.0.0.1}:${QBITTORRENT_WEBUI_PORT:-8081}:${QBITTORRENT_WEBUI_PORT:-8081}/tcp"
+      - "${MEDIA_BIND_IP:-127.0.0.1}:${QBITTORRENT_TORRENTING_PORT:-6881}:${QBITTORRENT_TORRENTING_PORT:-6881}/tcp"
+      - "${MEDIA_BIND_IP:-127.0.0.1}:${QBITTORRENT_TORRENTING_PORT:-6881}:${QBITTORRENT_TORRENTING_PORT:-6881}/udp"
+    volumes:
+      - qbittorrent_config:/config
+      - ${MEDIA_ROOT:-/srv/media}/downloads:/downloads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${QBITTORRENT_WEBUI_PORT:-8081}/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - local-infra
+
+  samba:
+    image: ghcr.io/servercontainers/samba:smbd-only-a3.24.1-s4.23.8-r0
+    container_name: samba
+    hostname: beelink
+    restart: unless-stopped
+    environment:
+      ACCOUNT_oneday: ${SMB_ACCOUNT_HASH:?SMB_ACCOUNT_HASH must be set}
+      UID_oneday: ${PUID:-1000}
+      FAIL_FAST: "1"
+      SAMBA_CONF_WORKGROUP: ${SMB_WORKGROUP:-WORKGROUP}
+      SAMBA_CONF_MAP_TO_GUEST: Never
+      SAMBA_GLOBAL_STANZA: >-
+        server min protocol = SMB2_10;
+        server max protocol = SMB3_11;
+        restrict anonymous = 2;
+        disable netbios = yes;
+        smb ports = 445
+      SAMBA_VOLUME_CONFIG_media: >-
+        [Media];
+        path = /shares/media;
+        valid users = oneday;
+        guest ok = no;
+        read only = no;
+        browseable = yes;
+        force user = oneday;
+        force group = oneday;
+        inherit acls = yes;
+        create mask = 0660;
+        force create mode = 0660;
+        directory mask = 0770;
+        force directory mode = 0770
+    ports:
+      - "${MEDIA_BIND_IP:-127.0.0.1}:445:445/tcp"
+    volumes:
+      - ${MEDIA_ROOT:-/srv/media}:/shares/media
+    security_opt:
+      - no-new-privileges:true
     networks:
       - local-infra
 
@@ -198,6 +277,9 @@ services:
       - alloy_data:/var/lib/alloy/data
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
     depends_on:
       - loki
     networks:
@@ -521,9 +603,13 @@ volumes:
     driver: local
   uptime_kuma_data:
     driver: local
-  nextcloud_db_data:
-    driver: local
   nextcloud_data:
+    driver: local
+  jellyfin_config:
+    driver: local
+  jellyfin_cache:
+    driver: local
+  qbittorrent_config:
     driver: local
   new_api_data:
     driver: local

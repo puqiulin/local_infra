@@ -70,3 +70,9 @@ http://8.137.169.225:7010
 
 Homepage does not provide authentication. Restrict public port `7010` to
 trusted source IPs or put the dashboard behind an authenticated HTTPS proxy.
+
+## LunaTV
+
+See [LUNATV.md](../LUNATV.md) for the IP-based deployment at
+http://8.137.169.225:18080. cd Nginx forwards the IP host to FRP port 7012,
+which is restricted to loopback. No domain is used for LunaTV.
