@@ -49,6 +49,12 @@
         description: Docker management via FRP
         server: local
         container: portainer
+    - Backrest:
+        icon: mdi-backup-restore
+        href: https://backrest.sprite3366.cn
+        description: Restic backup UI and snapshot manager via FRP
+        server: local
+        container: backrest
     - Homepage Docker Proxy:
         icon: docker.png
         description: Read-only Docker API proxy

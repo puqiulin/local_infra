@@ -1,0 +1,12 @@
+[[proxies]]
+name = "backrest"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 9898
+remotePort = 7019
+
+healthCheck.type = "http"
+healthCheck.path = "/"
+healthCheck.intervalSeconds = 10
+healthCheck.maxFailed = 3
+healthCheck.timeoutSeconds = 3

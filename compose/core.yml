@@ -131,3 +131,41 @@ services:
       - homepage-docker-proxy
     networks:
       - local-infra
+
+  backrest:
+    profiles: ["core"]
+    image: ghcr.io/garethgeorge/backrest@sha256:6336dc6ec7d0daf4a2256235b1191e548d2d4d93bbd038e92fbb912822a37e5d
+    container_name: backrest
+    hostname: ${NODE_NAME:-beelink}
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /config/config.json
+      BACKREST_PORT: 0.0.0.0:9898
+      XDG_CACHE_HOME: /cache
+      TMPDIR: /tmp
+    ports:
+      - "127.0.0.1:9898:9898/tcp"
+      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:9898:9898/tcp"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/backrest/data:/data
+      - ${DATA_ROOT:-/srv/appdata}/backrest/config:/config
+      - ${DATA_ROOT:-/srv/appdata}/backrest/cache:/cache
+      - ${DATA_ROOT:-/srv/appdata}/backrest/tmp:/tmp
+      - ${DATA_ROOT:-/srv/appdata}/backrest/rclone:/root/.config/rclone
+      - ${BACKREST_REPOS_ROOT:-/srv/backups}:/repos
+      - ${DATA_ROOT:-/srv/appdata}:/userdata/appdata:ro
+      - .:/userdata/local_infra:ro
+      - ${SYNCTHING_DATA_ROOT:-/srv/syncthing}:/userdata/syncthing:ro
+      - ${IMMICH_UPLOAD_LOCATION:-/srv/immich}:/userdata/immich:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9898/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - local-infra

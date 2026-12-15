@@ -87,3 +87,17 @@ systemctl --user restart frpc
 The `cd` FRP server must include `{ single = 7018 }` in its `allowPorts` list.
 Restrict port `7018` to loopback on `cd` and serve Immich over HTTPS via Nginx
 (`https://immich.sprite3366.cn`) with large upload limits and WebSocket support.
+
+## Backrest
+
+Start Backrest with login authentication configured, then install the FRP proxy:
+
+```sh
+docker compose up -d backrest
+install -m 600 frp/backrest.toml ~/.config/frp/proxies/backrest.toml
+systemctl --user restart frpc
+```
+
+The `cd` FRP server must include `{ single = 7019 }` in its `allowPorts` list.
+Restrict port `7019` to loopback on `cd` and serve Backrest over HTTPS via Nginx
+(`https://backrest.sprite3366.cn`) with Backrest login authentication enabled.

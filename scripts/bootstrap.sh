@@ -40,12 +40,19 @@ DATA_ROOT="${DATA_ROOT:-/srv/appdata}"
 MEDIA_ROOT="${MEDIA_ROOT:-/srv/media}"
 SYNCTHING_DATA_ROOT="${SYNCTHING_DATA_ROOT:-/srv/syncthing}"
 IMMICH_UPLOAD_LOCATION="${IMMICH_UPLOAD_LOCATION:-/srv/immich}"
+BACKREST_REPOS_ROOT="${BACKREST_REPOS_ROOT:-/srv/backups}"
 
-echo ">>> Ensuring data directories under $DATA_ROOT, $SYNCTHING_DATA_ROOT, $IMMICH_UPLOAD_LOCATION, and $MEDIA_ROOT ..."
+echo ">>> Ensuring data directories under $DATA_ROOT, $SYNCTHING_DATA_ROOT, $IMMICH_UPLOAD_LOCATION, $BACKREST_REPOS_ROOT, and $MEDIA_ROOT ..."
 DIRS=(
   "$DATA_ROOT/postgres/data"
   "$DATA_ROOT/postgres/backups"
   "$DATA_ROOT/redis"
+  "$DATA_ROOT/backrest/data"
+  "$DATA_ROOT/backrest/config"
+  "$DATA_ROOT/backrest/cache"
+  "$DATA_ROOT/backrest/tmp"
+  "$DATA_ROOT/backrest/rclone"
+  "$BACKREST_REPOS_ROOT"
   "$DATA_ROOT/syncthing"
   "$SYNCTHING_DATA_ROOT"
   "$DATA_ROOT/immich/postgres"
@@ -99,7 +106,7 @@ else
 fi
 
 if [ "${LAN_BIND_IP:-}" = "127.0.0.1" ]; then
-  echo "WARN: LAN_BIND_IP is 127.0.0.1; dual-bound services (syncthing, immich, grafana) require a non-loopback LAN IP." >&2
+  echo "WARN: LAN_BIND_IP is 127.0.0.1; dual-bound services (backrest, syncthing, immich, grafana) require a non-loopback LAN IP." >&2
 fi
 
 echo ">>> Validating Compose configuration ..."
