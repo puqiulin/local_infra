@@ -1,0 +1,8 @@
+creation_rules:
+  - path_regex: '(^|/)(\.env(\.enc)?|.*\.env(\.enc)?)$'
+    input_type: dotenv
+    age: >-
+      age1y80dtrtspqnn707t2fluk6lwmzew95xtt0zwq0hpk555y3y0s48sdk9veq
+  - path_regex: '.*\.sops\.(ya?ml|json)$'
+    age: >-
+      age1y80dtrtspqnn707t2fluk6lwmzew95xtt0zwq0hpk555y3y0s48sdk9veq
