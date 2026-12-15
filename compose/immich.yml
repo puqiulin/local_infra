@@ -1,0 +1,89 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  immich-server:
+    profiles: ["cloud"]
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-v3.4.2}
+    container_name: immich_server
+    restart: unless-stopped
+    mem_limit: 4g
+    logging: *default-logging
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      DB_HOSTNAME: immich-postgres
+      DB_USERNAME: ${IMMICH_DB_USERNAME:-postgres}
+      DB_DATABASE_NAME: ${IMMICH_DB_DATABASE_NAME:-immich}
+      DB_PASSWORD: ${IMMICH_DB_PASSWORD:?IMMICH_DB_PASSWORD must be set}
+      REDIS_HOSTNAME: immich-redis
+      IMMICH_MACHINE_LEARNING_URL: http://immich-machine-learning:3003
+    ports:
+      - "127.0.0.1:2283:2283/tcp"
+      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:2283:2283/tcp"
+    volumes:
+      - ${IMMICH_UPLOAD_LOCATION:-/srv/immich}:/data
+      - /etc/localtime:/etc/localtime:ro
+    depends_on:
+      immich-redis:
+        condition: service_healthy
+      immich-postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: false
+    networks:
+      - local-infra
+
+  immich-machine-learning:
+    profiles: ["cloud"]
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v3.4.2}
+    container_name: immich_machine_learning
+    restart: unless-stopped
+    mem_limit: 4g
+    logging: *default-logging
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MACHINE_LEARNING_MODEL_REVISION: v2
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/immich/model-cache:/cache
+    healthcheck:
+      disable: false
+    networks:
+      - local-infra
+
+  immich-redis:
+    profiles: ["cloud"]
+    image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+    container_name: immich_redis
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - local-infra
+
+  immich-postgres:
+    profiles: ["cloud"]
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    container_name: immich_postgres
+    restart: unless-stopped
+    mem_limit: 2g
+    shm_size: 128mb
+    logging: *default-logging
+    environment:
+      POSTGRES_PASSWORD: ${IMMICH_DB_PASSWORD:?IMMICH_DB_PASSWORD must be set}
+      POSTGRES_USER: ${IMMICH_DB_USERNAME:-postgres}
+      POSTGRES_DB: ${IMMICH_DB_DATABASE_NAME:-immich}
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/immich/postgres:/var/lib/postgresql/data
+    healthcheck:
+      disable: false
+    networks:
+      - local-infra

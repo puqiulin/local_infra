@@ -38,13 +38,20 @@ load_dotenv .env
 
 DATA_ROOT="${DATA_ROOT:-/srv/appdata}"
 MEDIA_ROOT="${MEDIA_ROOT:-/srv/media}"
+SYNCTHING_DATA_ROOT="${SYNCTHING_DATA_ROOT:-/srv/syncthing}"
+IMMICH_UPLOAD_LOCATION="${IMMICH_UPLOAD_LOCATION:-/srv/immich}"
 
-echo ">>> Ensuring data directories under $DATA_ROOT and $MEDIA_ROOT ..."
+echo ">>> Ensuring data directories under $DATA_ROOT, $SYNCTHING_DATA_ROOT, $IMMICH_UPLOAD_LOCATION, and $MEDIA_ROOT ..."
 DIRS=(
   "$DATA_ROOT/postgres/data"
   "$DATA_ROOT/postgres/backups"
   "$DATA_ROOT/redis"
-  "$DATA_ROOT/nextcloud"
+  "$DATA_ROOT/syncthing"
+  "$SYNCTHING_DATA_ROOT"
+  "$DATA_ROOT/immich/postgres"
+  "$DATA_ROOT/immich/backups"
+  "$DATA_ROOT/immich/model-cache"
+  "$IMMICH_UPLOAD_LOCATION"
   "$DATA_ROOT/jellyfin/config"
   "$DATA_ROOT/jellyfin/cache"
   "$DATA_ROOT/qbittorrent"
@@ -92,7 +99,7 @@ else
 fi
 
 if [ "${LAN_BIND_IP:-}" = "127.0.0.1" ]; then
-  echo "WARN: LAN_BIND_IP is 127.0.0.1; dual-bound services (nextcloud, grafana) require a non-loopback LAN IP." >&2
+  echo "WARN: LAN_BIND_IP is 127.0.0.1; dual-bound services (syncthing, immich, grafana) require a non-loopback LAN IP." >&2
 fi
 
 echo ">>> Validating Compose configuration ..."

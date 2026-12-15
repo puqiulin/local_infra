@@ -1,32 +1,29 @@
 # FRP tunnels
 
-## Nextcloud
+## Syncthing
 
-Start the local application and its dependencies with:
+Start the local application with:
 
 ```sh
-docker compose up -d nextcloud nextcloud-cron
+docker compose up -d syncthing
 ```
 
 The local FRP client includes `~/.config/frp/proxies/*.toml`. Install
-`nextcloud.toml` in that directory and restart the user service:
+`syncthing.toml` in that directory and restart the user service:
 
 ```sh
-install -m 600 frp/nextcloud.toml ~/.config/frp/proxies/nextcloud.toml
+install -m 600 frp/syncthing.toml ~/.config/frp/proxies/syncthing.toml
 systemctl --user restart frpc
 ```
 
 The `cd` FRP server must include `{ single = 7008 }` in its `allowPorts` list.
-The cloud provider's security group must also permit inbound TCP port `7008`.
-With both sides running and that rule in place, Nextcloud is available at:
+Restrict port `7008` to loopback on `cd` and serve the Web GUI over HTTPS via
+Nginx (`https://syncthing.sprite3366.cn`) with GUI authentication enabled in
+Syncthing.
 
-```text
-http://8.137.169.225:7008
-```
-
-The FRP control connection uses token authentication and forced TLS. Nextcloud
-itself is HTTP on the public TCP port; put it behind the server's HTTPS reverse
-proxy before using it for sensitive data over an untrusted network.
+The FRP tunnel exposes only the Web GUI (`8384/tcp`). Fast LAN sync runs
+directly on `22000/tcp`, `22000/udp`, and `21027/udp`; off-LAN peers sync via
+Syncthing global discovery and encrypted relays.
 
 ## Portainer
 
@@ -76,3 +73,17 @@ trusted source IPs or put the dashboard behind an authenticated HTTPS proxy.
 See [LUNATV.md](../LUNATV.md) for the IP-based deployment at
 http://8.137.169.225:18080. cd Nginx forwards the IP host to FRP port 7012,
 which is restricted to loopback. No domain is used for LunaTV.
+
+## Immich
+
+Start Immich and its dedicated database/Valkey/ML services, then install the FRP proxy:
+
+```sh
+docker compose up -d immich-postgres immich-redis immich-machine-learning immich-server
+install -m 600 frp/immich.toml ~/.config/frp/proxies/immich.toml
+systemctl --user restart frpc
+```
+
+The `cd` FRP server must include `{ single = 7018 }` in its `allowPorts` list.
+Restrict port `7018` to loopback on `cd` and serve Immich over HTTPS via Nginx
+(`https://immich.sprite3366.cn`) with large upload limits and WebSocket support.

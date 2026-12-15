@@ -5,49 +5,27 @@ x-logging: &default-logging
     max-file: "3"
 
 services:
-  nextcloud:
+  syncthing:
     profiles: ["cloud"]
-    image: nextcloud@sha256:73280a6f559e9a6c96e012324086ff63af7ccfbed260f71f17738e5494375052
-    container_name: nextcloud
-    restart: unless-stopped
-    mem_limit: 2g
-    logging: *default-logging
-    environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_DB: nextcloud
-      POSTGRES_USER: nextcloud
-      POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD:?NEXTCLOUD_DB_PASSWORD must be set}
-      REDIS_HOST: redis
-      REDIS_HOST_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
-      NEXTCLOUD_TRUSTED_DOMAINS: ${NEXTCLOUD_TRUSTED_DOMAINS:-localhost 127.0.0.1}
-      PHP_UPLOAD_LIMIT: 1024G
-    ports:
-      - "127.0.0.1:8087:80"
-      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:8087:80"
-    volumes:
-      - ${DATA_ROOT:-/srv/appdata}/nextcloud:/var/www/html
-      - ${MEDIA_ROOT:-/srv/media}:/media
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    networks:
-      - local-infra
-
-  nextcloud-cron:
-    profiles: ["cloud"]
-    image: nextcloud@sha256:73280a6f559e9a6c96e012324086ff63af7ccfbed260f71f17738e5494375052
-    container_name: nextcloud_cron
+    image: syncthing/syncthing@sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078
+    container_name: syncthing
+    hostname: ${NODE_NAME:-beelink}
     restart: unless-stopped
     mem_limit: 1g
     logging: *default-logging
-    entrypoint: /cron.sh
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Asia/Shanghai}
+    ports:
+      - "127.0.0.1:8384:8384/tcp"
+      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:8384:8384/tcp"
+      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:22000:22000/tcp"
+      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:22000:22000/udp"
+      - "0.0.0.0:21027:21027/udp"
     volumes:
-      - ${DATA_ROOT:-/srv/appdata}/nextcloud:/var/www/html
-      - ${MEDIA_ROOT:-/srv/media}:/media
-    depends_on:
-      - nextcloud
+      - ${SYNCTHING_DATA_ROOT:-/srv/syncthing}:/var/syncthing
+      - ${DATA_ROOT:-/srv/appdata}/syncthing:/var/syncthing/config
     networks:
       - local-infra
 

@@ -1,0 +1,12 @@
+[[proxies]]
+name = "immich"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 2283
+remotePort = 7018
+
+healthCheck.type = "http"
+healthCheck.path = "/api/server/ping"
+healthCheck.intervalSeconds = 10
+healthCheck.maxFailed = 3
+healthCheck.timeoutSeconds = 3

@@ -13,7 +13,6 @@ The media stack keeps one host directory as the source of truth:
 
 - qBittorrent writes only below `/srv/media/downloads`.
 - Samba exposes `/srv/media` to authenticated LAN clients.
-- Nextcloud exposes `/srv/media` as the `Media` local external storage.
 - Jellyfin mounts `/srv/media` read-only and indexes `movies` and `tv`.
 
 Runtime credentials and host-specific addresses belong in `.env`. Keep
@@ -25,7 +24,7 @@ or DHCP reservation. Do not bind qBittorrent or SMB to a public interface.
 After changing the media bind mounts, recreate only the affected services:
 
 ```sh
-docker compose up -d nextcloud nextcloud-cron jellyfin qbittorrent samba
+docker compose up -d jellyfin qbittorrent samba
 ```
 
 LAN endpoints:
@@ -50,17 +49,7 @@ grep -E '^(JELLYFIN_ADMIN_USER|JELLYFIN_ADMIN_PASSWORD|QBITTORRENT_USERNAME|QBIT
 Normal ingest workflow:
 
 1. Download into `/srv/media/downloads/complete` with qBittorrent.
-2. Move completed files into `movies` or `tv` over SMB or Nextcloud.
-3. Trigger a scoped Nextcloud refresh after an out-of-band SMB, SSH, or
-   qBittorrent change:
-
-```sh
-docker compose exec -T -u www-data nextcloud \
-  php occ files_external:scan 1
-```
-
-Do not move files directly out of Nextcloud's internal Docker volume. Move them
-through the `Media` external storage instead so its database index stays valid.
+2. Move completed files into `movies` or `tv` over SMB or SSH.
 
 Public Jellyfin access requires a separate authenticated HTTPS reverse proxy or
 VPN. Do not publish the local HTTP port directly through FRP.

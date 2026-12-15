@@ -38,10 +38,9 @@ DATA_ROOT="${DATA_ROOT:-/srv/appdata}"
 export RESTIC_REPOSITORY="${RESTIC_REPOSITORY:-/srv/backups/restic}"
 export RESTIC_PASSWORD="${RESTIC_PASSWORD:?RESTIC_PASSWORD must be set in .env}"
 
-BACKUP_INCLUDE_NEXTCLOUD_FILES="${BACKUP_INCLUDE_NEXTCLOUD_FILES:-false}"
 BACKUP_INCLUDE_TELEMETRY="${BACKUP_INCLUDE_TELEMETRY:-false}"
 
-mkdir -p "$DATA_ROOT/postgres/backups"
+mkdir -p "$DATA_ROOT/postgres/backups" "$DATA_ROOT/immich/backups"
 
 if [[ "$RESTIC_REPOSITORY" == /* ]]; then
   mkdir -p "$RESTIC_REPOSITORY"
@@ -64,6 +63,15 @@ else
   echo "WARN: postgres container not running; skipping live pg_dumpall" >&2
 fi
 
+if docker ps --format '{{.Names}}' | grep -qx 'immich_postgres'; then
+  echo ">>> Dumping Immich PostgreSQL (pg_dumpall) ..."
+  IMMICH_DUMP_TMP="$DATA_ROOT/immich/backups/.pg_dumpall_latest.sql.tmp"
+  IMMICH_DUMP_DST="$DATA_ROOT/immich/backups/pg_dumpall_latest.sql"
+  docker exec immich_postgres pg_dumpall --clean --if-exists -U "${IMMICH_DB_USERNAME:-postgres}" > "$IMMICH_DUMP_TMP"
+  chmod 600 "$IMMICH_DUMP_TMP"
+  mv -f "$IMMICH_DUMP_TMP" "$IMMICH_DUMP_DST"
+fi
+
 # 2. Trigger non-blocking Redis snapshot if running
 if docker ps --format '{{.Names}}' | grep -qx 'redis' && [ -n "${REDIS_PASSWORD:-}" ]; then
   docker exec -e REDISCLI_AUTH="$REDIS_PASSWORD" redis redis-cli BGSAVE >/dev/null 2>&1 || true
@@ -72,15 +80,12 @@ fi
 # 3. Build restic exclusion list
 EXCLUDES=(
   "--exclude=$DATA_ROOT/postgres/data"
+  "--exclude=$DATA_ROOT/immich/postgres"
+  "--exclude=$DATA_ROOT/immich/model-cache"
   "--exclude=$DATA_ROOT/jellyfin/cache"
-  "--exclude=$DATA_ROOT/nextcloud/data/appdata_*/preview"
-  "--exclude=$DATA_ROOT/nextcloud/data/*.log*"
+  "--exclude=$DATA_ROOT/syncthing/index-*.db*"
   "--exclude=*.tmp"
 )
-
-if [ "$BACKUP_INCLUDE_NEXTCLOUD_FILES" != "true" ]; then
-  EXCLUDES+=("--exclude=$DATA_ROOT/nextcloud/data")
-fi
 
 if [ "$BACKUP_INCLUDE_TELEMETRY" != "true" ]; then
   EXCLUDES+=("--exclude=$DATA_ROOT/prometheus")
