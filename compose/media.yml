@@ -17,8 +17,9 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       JELLYFIN_PublishedServerUrl: ${JELLYFIN_PUBLISHED_URL:-http://127.0.0.1:8096}
     ports:
-      - "${LAN_BIND_IP:-127.0.0.1}:8096:8096/tcp"
-      - "${LAN_BIND_IP:-127.0.0.1}:7359:7359/udp"
+      - "127.0.0.1:8096:8096/tcp"
+      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:8096:8096/tcp"
+      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:7359:7359/udp"
     volumes:
       - ${DATA_ROOT:-/srv/appdata}/jellyfin/config:/config
       - ${DATA_ROOT:-/srv/appdata}/jellyfin/cache:/cache

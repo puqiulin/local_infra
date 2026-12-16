@@ -115,3 +115,19 @@ systemctl --user restart frpc
 The `cd` FRP server must include `{ single = 7020 }` in its `allowPorts` list.
 Restrict port `7020` to loopback on `cd` and serve Navidrome over HTTPS via
 Nginx (`https://navidrome.sprite3366.cn`).
+
+## Jellyfin
+
+Ensure Jellyfin is initialized (`StartupWizardCompleted: true`) and dual-bound
+to `127.0.0.1:8096`, then install the FRP proxy:
+
+```sh
+docker compose up -d jellyfin
+install -m 600 frp/jellyfin.toml ~/.config/frp/proxies/jellyfin.toml
+systemctl --user restart frpc
+```
+
+The `cd` FRP server must include `{ single = 7021 }` in its `allowPorts` list.
+Restrict port `7021` to loopback on `cd` and serve Jellyfin over HTTPS via
+Nginx (`https://jellyfin.sprite3366.cn`) with WebSocket support (`/socket`) and
+`proxy_buffering off`.

@@ -23,6 +23,12 @@
         description: Self-hosted music streaming server via FRP
         server: local
         container: navidrome
+    - Jellyfin:
+        icon: jellyfin.png
+        href: https://jellyfin.sprite3366.cn
+        description: Self-hosted media streaming server via FRP
+        server: local
+        container: jellyfin
     - Kafka UI:
         icon: kafka.png
         href: http://localhost:8084

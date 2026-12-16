@@ -108,7 +108,7 @@ else
 fi
 
 if [ "${LAN_BIND_IP:-}" = "127.0.0.1" ]; then
-  echo "WARN: LAN_BIND_IP is 127.0.0.1; dual-bound services (backrest, syncthing, immich, navidrome, grafana) require a non-loopback LAN IP." >&2
+  echo "WARN: LAN_BIND_IP is 127.0.0.1; dual-bound services (backrest, syncthing, immich, navidrome, jellyfin, grafana) require a non-loopback LAN IP." >&2
 fi
 
 echo ">>> Validating Compose configuration ..."

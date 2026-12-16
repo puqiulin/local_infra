@@ -1,0 +1,12 @@
+[[proxies]]
+name = "jellyfin"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8096
+remotePort = 7021
+
+healthCheck.type = "http"
+healthCheck.path = "/health"
+healthCheck.intervalSeconds = 10
+healthCheck.maxFailed = 3
+healthCheck.timeoutSeconds = 3

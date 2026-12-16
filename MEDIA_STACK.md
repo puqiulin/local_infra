@@ -54,5 +54,6 @@ Normal ingest workflow:
 1. Download into `/srv/media/downloads/complete` with qBittorrent.
 2. Move completed files into `movies` or `tv` over SMB or SSH.
 
-Public Jellyfin access requires a separate authenticated HTTPS reverse proxy or
-VPN. Do not publish the local HTTP port directly through FRP.
+Public Jellyfin access is served over HTTPS via `cd` Nginx reverse proxy
+(`https://jellyfin.sprite3366.cn`) backed by a loopback-guarded FRP tunnel on
+port `7021` (do not expose the raw HTTP FRP port directly).
