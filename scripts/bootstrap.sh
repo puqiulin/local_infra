@@ -61,6 +61,7 @@ DIRS=(
   "$IMMICH_UPLOAD_LOCATION"
   "$DATA_ROOT/jellyfin/config"
   "$DATA_ROOT/jellyfin/cache"
+  "$DATA_ROOT/navidrome"
   "$DATA_ROOT/qbittorrent"
   "$DATA_ROOT/new-api/data"
   "$DATA_ROOT/new-api/logs"
@@ -78,6 +79,7 @@ DIRS=(
   "$DATA_ROOT/zot"
   "$DATA_ROOT/lunatv-kvrocks"
   "$MEDIA_ROOT/downloads"
+  "$MEDIA_ROOT/music"
 )
 
 for d in "${DIRS[@]}"; do
@@ -106,7 +108,7 @@ else
 fi
 
 if [ "${LAN_BIND_IP:-}" = "127.0.0.1" ]; then
-  echo "WARN: LAN_BIND_IP is 127.0.0.1; dual-bound services (backrest, syncthing, immich, grafana) require a non-loopback LAN IP." >&2
+  echo "WARN: LAN_BIND_IP is 127.0.0.1; dual-bound services (backrest, syncthing, immich, navidrome, grafana) require a non-loopback LAN IP." >&2
 fi
 
 echo ">>> Validating Compose configuration ..."

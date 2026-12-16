@@ -17,6 +17,12 @@
         description: Self-hosted photo and video management via FRP
         server: local
         container: immich_server
+    - Navidrome:
+        icon: navidrome.png
+        href: https://navidrome.sprite3366.cn
+        description: Self-hosted music streaming server via FRP
+        server: local
+        container: navidrome
     - Kafka UI:
         icon: kafka.png
         href: http://localhost:8084

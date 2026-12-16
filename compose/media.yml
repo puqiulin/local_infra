@@ -28,6 +28,37 @@ services:
     networks:
       - local-infra
 
+  navidrome:
+    profiles: ["media"]
+    image: deluan/navidrome@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
+    container_name: navidrome
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      ND_SCANSCHEDULE: 1h
+      ND_LOGLEVEL: info
+      ND_SESSIONTIMEOUT: 24h
+      ND_BASEURL: ""
+    ports:
+      - "127.0.0.1:4533:4533/tcp"
+      - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:4533:4533/tcp"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/navidrome:/data
+      - ${MEDIA_ROOT:-/srv/media}/music:/music:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:4533/ping || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - local-infra
+
   qbittorrent:
     profiles: ["media"]
     image: lscr.io/linuxserver/qbittorrent:5.2.3_v2.0.13-ls469

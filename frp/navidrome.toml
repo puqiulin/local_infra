@@ -1,0 +1,12 @@
+[[proxies]]
+name = "navidrome"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 4533
+remotePort = 7020
+
+healthCheck.type = "http"
+healthCheck.path = "/ping"
+healthCheck.intervalSeconds = 10
+healthCheck.maxFailed = 3
+healthCheck.timeoutSeconds = 3

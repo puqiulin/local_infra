@@ -101,3 +101,17 @@ systemctl --user restart frpc
 The `cd` FRP server must include `{ single = 7019 }` in its `allowPorts` list.
 Restrict port `7019` to loopback on `cd` and serve Backrest over HTTPS via Nginx
 (`https://backrest.sprite3366.cn`) with Backrest login authentication enabled.
+
+## Navidrome
+
+Start Navidrome and initialize the admin account, then install the FRP proxy:
+
+```sh
+docker compose up -d navidrome
+install -m 600 frp/navidrome.toml ~/.config/frp/proxies/navidrome.toml
+systemctl --user restart frpc
+```
+
+The `cd` FRP server must include `{ single = 7020 }` in its `allowPorts` list.
+Restrict port `7020` to loopback on `cd` and serve Navidrome over HTTPS via
+Nginx (`https://navidrome.sprite3366.cn`).

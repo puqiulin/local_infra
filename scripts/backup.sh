@@ -85,6 +85,7 @@ EXCLUDES=(
   "--exclude=$DATA_ROOT/backrest/cache"
   "--exclude=$DATA_ROOT/backrest/tmp"
   "--exclude=$DATA_ROOT/jellyfin/cache"
+  "--exclude=$DATA_ROOT/navidrome/cache"
   "--exclude=$DATA_ROOT/syncthing/index-*.db*"
   "--exclude=*.tmp"
 )

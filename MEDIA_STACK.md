@@ -8,12 +8,14 @@ The media stack keeps one host directory as the source of truth:
 │   ├── complete/
 │   └── incomplete/
 ├── movies/
+├── music/
 └── tv/
 ```
 
 - qBittorrent writes only below `/srv/media/downloads`.
 - Samba exposes `/srv/media` to authenticated LAN clients.
 - Jellyfin mounts `/srv/media` read-only and indexes `movies` and `tv`.
+- Navidrome mounts `/srv/media/music` read-only and serves the music library.
 
 Runtime credentials and host-specific addresses belong in `.env`. Keep
 non-secret placeholders in `.example.env`; never commit `.env` or `.env.*`.
@@ -24,13 +26,14 @@ or DHCP reservation. Do not bind qBittorrent or SMB to a public interface.
 After changing the media bind mounts, recreate only the affected services:
 
 ```sh
-docker compose up -d jellyfin qbittorrent samba
+docker compose up -d jellyfin navidrome qbittorrent samba
 ```
 
 LAN endpoints:
 
 ```text
 Jellyfin:    http://MEDIA_BIND_IP:8096
+Navidrome:   http://LAN_BIND_IP:4533
 qBittorrent: http://MEDIA_BIND_IP:QBITTORRENT_WEBUI_PORT
 SMB:         smb://MEDIA_BIND_IP/Media
 ```
