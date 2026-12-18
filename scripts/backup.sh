@@ -96,11 +96,31 @@ if [ "$BACKUP_INCLUDE_TELEMETRY" != "true" ]; then
   EXCLUDES+=("--exclude=$DATA_ROOT/loki")
 fi
 
+# Exclude exact verified public editions only while the updater is enabled.
+# Missing metadata, a failed timer run or any helper error keeps the files.
+KIWIX_TIMER=kiwix-update.timer
+if systemctl is-enabled --quiet "$KIWIX_TIMER" && systemctl is-active --quiet "$KIWIX_TIMER" &&
+   [[ "$(systemctl show kiwix-update.service -p Result --value)" == success ]]; then
+  if public_paths=$(timeout 180s /usr/bin/python3 -IB "$REPO_DIR/scripts/kiwix-update.py" --backup-excludes); then
+    while IFS= read -r archive; do
+      if [[ -n "$archive" && "$archive" == "$DATA_ROOT/kiwix/"*.zim && -f "$archive" ]]; then
+        EXCLUDES+=("--exclude=$archive")
+      fi
+    done <<< "$public_paths"
+  else
+    echo "WARN: Kiwix verification failed. Including all ZIM files." >&2
+  fi
+fi
+
 # 4. Run deduplicated encrypted backup
 echo ">>> Running restic backup ..."
 BACKUP_PATHS=(
   "$DATA_ROOT"
   "$REPO_DIR/.env"
+  "$REPO_DIR/kiwix/subscriptions.yml"
+  "$REPO_DIR/scripts/kiwix-update.py"
+  "$REPO_DIR/scripts/kiwix-update.service"
+  "$REPO_DIR/scripts/kiwix-update.timer"
   "$REPO_DIR/prometheus/uptime_kuma.key"
   "$REPO_DIR/homepage/config"
   "$REPO_DIR/grafana/provisioning"

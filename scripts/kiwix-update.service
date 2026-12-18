@@ -1,0 +1,19 @@
+[Unit]
+Description=Check and update subscribed Kiwix archives
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=oneday
+WorkingDirectory=/home/oneday/work/self/local_infra
+ExecStart=/usr/bin/python3 -IB scripts/kiwix-update.py --scheduled
+TimeoutStartSec=48h
+Nice=10
+IOSchedulingClass=idle
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only

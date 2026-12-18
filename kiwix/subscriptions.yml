@@ -1,0 +1,161 @@
+# Subscribe by exact series name, without _YYYY-MM.zim.
+# Calendar intervals begin in January. The size cap applies per archive.
+# English Gutenberg (gutenberg_en_all) is optional and disabled.
+books:
+  # Monthly developer references
+  - category: devdocs
+    name: devdocs_en_python
+    every_months: 1
+    max_mib: 64
+  - category: devdocs
+    name: devdocs_en_docker
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_kubernetes
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_nginx
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_bash
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_git
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_go
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_postgresql
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_redis
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_sqlite
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_javascript
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_rust
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_ansible
+    every_months: 1
+    max_mib: 128
+  - category: devdocs
+    name: devdocs_en_http
+    every_months: 1
+    max_mib: 128
+
+  # Quarterly Wikipedia and server references
+  - category: wikipedia
+    name: wikipedia_zh_all_maxi
+    every_months: 3
+    max_mib: 102400
+  - category: wikipedia
+    name: wikipedia_en_all_maxi
+    every_months: 3
+    max_mib: 204800
+  - category: other
+    name: archlinux_en_all_maxi
+    every_months: 3
+    max_mib: 256
+  - category: other
+    name: alpinelinux_en_all_maxi
+    every_months: 3
+    max_mib: 256
+  - category: stack_exchange
+    name: devops.stackexchange.com_en_all
+    every_months: 3
+    max_mib: 128
+  - category: stack_exchange
+    name: networkengineering.stackexchange.com_en_all
+    every_months: 3
+    max_mib: 512
+  - category: stack_exchange
+    name: security.stackexchange.com_en_all
+    every_months: 3
+    max_mib: 1024
+  - category: stack_exchange
+    name: dba.stackexchange.com_en_all
+    every_months: 3
+    max_mib: 2048
+  - category: stack_exchange
+    name: unix.stackexchange.com_en_all
+    every_months: 3
+    max_mib: 3072
+  - category: stack_exchange
+    name: serverfault.com_en_all
+    every_months: 3
+    max_mib: 4096
+  - category: stack_exchange
+    name: askubuntu.com_en_all
+    every_months: 3
+    max_mib: 6144
+  - category: stack_exchange
+    name: superuser.com_en_all
+    every_months: 3
+    max_mib: 8192
+
+  # January and July language, practical and programming collections
+  - category: stack_exchange
+    name: ell.stackexchange.com_en_all
+    every_months: 6
+    max_mib: 1024
+  - category: stack_exchange
+    name: english.stackexchange.com_en_all
+    every_months: 6
+    max_mib: 2048
+  - category: wikivoyage
+    name: wikivoyage_zh_all_maxi
+    every_months: 6
+    max_mib: 512
+  - category: wikivoyage
+    name: wikivoyage_en_all_maxi
+    every_months: 6
+    max_mib: 3072
+  - category: wikibooks
+    name: wikibooks_zh_all_maxi
+    every_months: 6
+    max_mib: 512
+  - category: wikibooks
+    name: wikibooks_en_all_maxi
+    every_months: 6
+    max_mib: 10240
+  - category: ifixit
+    name: ifixit_zh_all
+    every_months: 6
+    max_mib: 6144
+  - category: ifixit
+    name: ifixit_en_all
+    every_months: 6
+    max_mib: 8192
+  - category: wiktionary
+    name: wiktionary_zh_all_nopic
+    every_months: 6
+    max_mib: 8192
+  - category: wiktionary
+    name: wiktionary_en_all_nopic
+    every_months: 6
+    max_mib: 30720
+  - category: gutenberg
+    name: gutenberg_zh_all
+    every_months: 6
+    max_mib: 1024
+  - category: stack_exchange
+    name: stackoverflow.com_en_all
+    every_months: 6
+    max_mib: 196608
