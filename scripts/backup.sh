@@ -86,7 +86,8 @@ EXCLUDES=(
   "--exclude=$DATA_ROOT/backrest/tmp"
   "--exclude=$DATA_ROOT/jellyfin/cache"
   "--exclude=$DATA_ROOT/navidrome/cache"
-  "--exclude=$DATA_ROOT/syncthing/index-*.db*"
+  # Include synced data, device identity and index-v2. The lock is process-local.
+  "--exclude=$DATA_ROOT/syncthing/config/syncthing.lock"
   "--exclude=*.tmp"
 )
 

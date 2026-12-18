@@ -159,8 +159,6 @@ services:
       - ${BACKREST_REPOS_ROOT:-/srv/backups}:/repos
       - ${DATA_ROOT:-/srv/appdata}:/userdata/appdata:ro
       - .:/userdata/local_infra:ro
-      - ${SYNCTHING_DATA_ROOT:-/srv/syncthing}:/userdata/syncthing:ro
-      - ${IMMICH_UPLOAD_LOCATION:-/srv/immich}:/userdata/immich:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9898/ >/dev/null || exit 1"]
       interval: 30s

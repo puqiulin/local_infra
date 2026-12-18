@@ -1,0 +1,13 @@
+[Unit]
+Description=Block forwarded access to the Kiwix Docker bridge
+Before=docker.service
+After=nftables.service
+
+[Service]
+Type=oneshot
+# Host connections from frpc use OUTPUT, not FORWARD.
+ExecStart=/usr/sbin/nft 'add table inet kiwix_lan_guard; add chain inet kiwix_lan_guard forward { type filter hook forward priority -10; policy accept; }; add rule inet kiwix_lan_guard forward oifname "br-kiwix" tcp dport 8080 counter drop'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

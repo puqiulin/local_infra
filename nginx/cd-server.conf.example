@@ -304,3 +304,44 @@ server {
         proxy_send_timeout 600s;
     }
 }
+
+# --- Kiwix (local 127.0.0.1:8080 -> cd FRP 127.0.0.1:7023) ---
+server {
+    listen 80;
+    listen [::]:80;
+    server_name kiwix.example.com;
+
+    location ^~ /.well-known/acme-challenge/ { root /var/www/kiwix-acme; }
+    location / { return 301 https://kiwix.example.com$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name kiwix.example.com;
+    ssl_certificate /etc/letsencrypt/live/kiwix.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/kiwix.example.com/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+
+    auth_basic "Kiwix";
+    auth_basic_user_file /etc/nginx/kiwix.htpasswd;
+
+    location / {
+        proxy_pass http://127.0.0.1:7023;
+        proxy_set_header Authorization "";
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;
+        proxy_read_timeout 120s;
+    }
+}

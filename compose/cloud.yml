@@ -24,8 +24,8 @@ services:
       - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:22000:22000/udp"
       - "0.0.0.0:21027:21027/udp"
     volumes:
-      - ${SYNCTHING_DATA_ROOT:-/srv/syncthing}:/var/syncthing
-      - ${DATA_ROOT:-/srv/appdata}/syncthing:/var/syncthing/config
+      - ${DATA_ROOT:-/srv/appdata}/syncthing/data:/var/syncthing
+      - ${DATA_ROOT:-/srv/appdata}/syncthing/config:/var/syncthing/config
     networks:
       - local-infra
 

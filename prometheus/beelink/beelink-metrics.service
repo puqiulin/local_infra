@@ -1,0 +1,28 @@
+[Unit]
+Description=Beelink Immich and Jenkins metrics for Prometheus
+After=docker.service network-online.target
+Wants=docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/beelink-monitor/metrics.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=96M
+TasksMax=8
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

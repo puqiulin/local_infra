@@ -1,0 +1,131 @@
+rule_files:
+  - /etc/prometheus/beelink.rules.yml
+evaluation_interval: 30s
+tests:
+  - name: simulate operational failures
+    interval: 30s
+    input_series:
+      - series: 'up{job="jenkins",instance="jenkins:8085"}'
+        values: '0x40'
+      - series: 'beelink_immich_oldest_output_age_seconds'
+        values: '2200x40'
+      - series: 'node_memory_MemAvailable_bytes{job="node_exporter"}'
+        values: '1000000000x40'
+      - series: 'node_hwmon_temp_celsius{job="node_exporter",instance="host",chip="cpu"}'
+        values: '92x40'
+      - series: 'node_hwmon_chip_names{job="node_exporter",instance="host",chip="cpu",chip_name="k10temp"}'
+        values: '1x40'
+      - series: 'monitor_status{job="uptime_kuma",monitor_name="Example"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TargetDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, host: beelink, job: jenkins, instance: "jenkins:8085"}
+            exp_annotations: {summary: "Prometheus cannot scrape jenkins on jenkins:8085."}
+      - eval_time: 2m
+        alertname: ImmichEncodingStalled
+        exp_alerts:
+          - exp_labels: {severity: warning, host: beelink}
+            exp_annotations: {summary: "An active Immich FFmpeg process has not updated its output for over 30 minutes."}
+      - eval_time: 11m
+        alertname: LowAvailableMemory
+        exp_alerts:
+          - exp_labels: {severity: warning, host: beelink, job: node_exporter}
+            exp_annotations: {summary: "Less than 3 GiB of available RAM remains."}
+      - eval_time: 11m
+        alertname: CpuOverheating
+        exp_alerts:
+          - exp_labels: {severity: critical, host: beelink, instance: host}
+            exp_annotations: {summary: "Ryzen temperature has exceeded 90 C for 10 minutes."}
+      - eval_time: 6m
+        alertname: KumaMonitorDown
+        exp_alerts:
+          - exp_labels: {severity: critical, host: beelink, monitor_name: Example}
+            exp_annotations: {summary: "Kuma reports Example down."}
+  - name: check CPU, memory, I/O and exporter errors
+    interval: 30s
+    input_series:
+      - series: 'node_cpu_seconds_total{job="node_exporter",instance="host",cpu="0",mode="idle"}'
+        values: '0+1x45'
+      - series: 'node_cpu_seconds_total{job="node_exporter",instance="host",cpu="0",mode="iowait"}'
+        values: '0+1x45'
+      - series: 'node_cpu_seconds_total{job="node_exporter",instance="slow",cpu="0",mode="iowait"}'
+        values: '0+9x45'
+      - series: 'node_filesystem_avail_bytes{job="node_exporter",mountpoint="/"}'
+        values: '10x45'
+      - series: 'node_filesystem_size_bytes{job="node_exporter",mountpoint="/"}'
+        values: '100x45'
+      - series: 'up{job="uptime_kuma"}'
+        values: '1x45'
+      - series: 'pg_up{job="postgres_exporter"}'
+        values: '0x45'
+      - series: 'node_vmstat_oom_kill{job="node_exporter"}'
+        values: '0 1x44'
+      - series: 'prometheus_rule_evaluation_failures_total{job="prometheus"}'
+        values: '0 1x44'
+      - series: 'beelink_immich_probe_errors{job="beelink_tasks"}'
+        values: '1x45'
+    alert_rule_test:
+      - eval_time: 17m
+        alertname: HighCPU
+        exp_alerts:
+          - exp_labels: {"instance":"host","severity":"warning","host":"beelink"}
+            exp_annotations: {"summary":"CPU work has exceeded 85% for 15 minutes."}
+      - eval_time: 12m
+        alertname: HighIOWait
+        exp_alerts:
+          - exp_labels: {"instance":"slow","severity":"warning","host":"beelink"}
+            exp_annotations: {"summary":"CPU I/O wait has exceeded 10% for 10 minutes."}
+      - eval_time: 12m
+        alertname: RootFilesystemFilling
+        exp_alerts:
+          - exp_labels: {"job":"node_exporter","mountpoint":"/","severity":"warning","host":"beelink"}
+            exp_annotations: {"summary":"Root filesystem has less than 20% available."}
+      - eval_time: 12m
+        alertname: KumaMetricsMissing
+        exp_alerts:
+          - exp_labels: {"job":"uptime_kuma","severity":"warning","host":"beelink"}
+            exp_annotations: {"summary":"Kuma is reachable but no monitor status metrics are available."}
+      - eval_time: 6m
+        alertname: DatabaseExporterDisconnected
+        exp_alerts:
+          - exp_labels: {"job":"postgres_exporter","severity":"critical","host":"beelink"}
+            exp_annotations: {"summary":"postgres_exporter cannot connect to its database."}
+      - eval_time: 6m
+        alertname: HostNetworkMetricsMissing
+        exp_alerts:
+          - exp_labels: {"severity":"warning","host":"beelink"}
+            exp_annotations: {"summary":"No host Wi-Fi or Ethernet byte counters are available."}
+      - eval_time: 2m
+        alertname: SystemOutOfMemory
+        exp_alerts:
+          - exp_labels: {"job":"node_exporter","severity":"critical","host":"beelink"}
+            exp_annotations: {"summary":"The kernel terminated a process due to memory pressure."}
+      - eval_time: 3m
+        alertname: MetricsRuleErrors
+        exp_alerts:
+          - exp_labels: {"job":"prometheus","severity":"warning","host":"beelink"}
+            exp_annotations: {"summary":"Prometheus encountered an alert rule evaluation error."}
+      - eval_time: 6m
+        alertname: ImmichProbeError
+        exp_alerts:
+          - exp_labels: {"job":"beelink_tasks","severity":"warning","host":"beelink"}
+            exp_annotations: {"summary":"The Immich encode progress check cannot read process information."}
+  - name: confirm recovery clears alerts
+    interval: 30s
+    input_series:
+      - series: 'up{job="jenkins",instance="jenkins:8085"}'
+        values: '0x13 1x5'
+      - series: 'beelink_immich_oldest_output_age_seconds'
+        values: '2400x13 0x5'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: TargetDown
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: ImmichEncodingStalled
+        exp_alerts: []

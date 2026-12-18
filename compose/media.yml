@@ -23,7 +23,7 @@ services:
     volumes:
       - ${DATA_ROOT:-/srv/appdata}/jellyfin/config:/config
       - ${DATA_ROOT:-/srv/appdata}/jellyfin/cache:/cache
-      - ${MEDIA_ROOT:-/srv/media}:/media:ro
+      - ${DATA_ROOT:-/srv/appdata}/media:/media:ro
     security_opt:
       - no-new-privileges:true
     networks:
@@ -48,7 +48,7 @@ services:
       - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:4533:4533/tcp"
     volumes:
       - ${DATA_ROOT:-/srv/appdata}/navidrome:/data
-      - ${MEDIA_ROOT:-/srv/media}/music:/music:ro
+      - ${DATA_ROOT:-/srv/appdata}/media/music:/music:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:4533/ping || exit 1"]
       interval: 30s
@@ -80,7 +80,7 @@ services:
       - "${LAN_BIND_IP:-127.0.0.1}:${QBITTORRENT_TORRENTING_PORT:-6881}:${QBITTORRENT_TORRENTING_PORT:-6881}/udp"
     volumes:
       - ${DATA_ROOT:-/srv/appdata}/qbittorrent:/config
-      - ${MEDIA_ROOT:-/srv/media}/downloads:/downloads
+      - ${DATA_ROOT:-/srv/appdata}/media/downloads:/downloads
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${QBITTORRENT_WEBUI_PORT:-8081}/ >/dev/null || exit 1"]
       interval: 15s
@@ -129,8 +129,40 @@ services:
     ports:
       - "${LAN_BIND_IP:-127.0.0.1}:445:445/tcp"
     volumes:
-      - ${MEDIA_ROOT:-/srv/media}:/shares/media
+      - ${DATA_ROOT:-/srv/appdata}/media:/shares/media
     security_opt:
       - no-new-privileges:true
     networks:
       - local-infra
+
+  kiwix:
+    profiles: ["media"]
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2@sha256:e478554a9920412eeb5ce1d73f24e4b28445ebed233187cdd03c623c32be46a5
+    container_name: kiwix
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    command: ["-i", "ipv4", "--skipInvalid", "/data/*.zim"]
+    ports:
+      - "127.0.0.1:8080:8080/tcp"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/kiwix:/data:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - kiwix
+
+networks:
+  kiwix:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-kiwix

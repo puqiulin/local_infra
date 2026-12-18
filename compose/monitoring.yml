@@ -49,6 +49,7 @@ services:
     volumes:
       - ${DATA_ROOT:-/srv/appdata}/prometheus:/prometheus
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/beelink.rules.yml:/etc/prometheus/beelink.rules.yml:ro
       - ./prometheus/uptime_kuma.key:/etc/prometheus/uptime_kuma.key:ro
     networks:
       - local-infra
@@ -182,6 +183,7 @@ services:
     mem_limit: 128m
     logging: *default-logging
     command:
+      - "--web.listen-address=172.18.0.1:9100"
       - "--path.procfs=/host/proc"
       - "--path.sysfs=/host/sys"
       - "--path.rootfs=/host/root"
@@ -190,8 +192,7 @@ services:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /:/host/root:ro
-    networks:
-      - local-infra
+    network_mode: host
 
   cadvisor:
     profiles: ["monitoring"]

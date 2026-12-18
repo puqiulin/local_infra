@@ -37,12 +37,10 @@ fi
 load_dotenv .env
 
 DATA_ROOT="${DATA_ROOT:-/srv/appdata}"
-MEDIA_ROOT="${MEDIA_ROOT:-/srv/media}"
-SYNCTHING_DATA_ROOT="${SYNCTHING_DATA_ROOT:-/srv/syncthing}"
-IMMICH_UPLOAD_LOCATION="${IMMICH_UPLOAD_LOCATION:-/srv/immich}"
+MEDIA_DIR="$DATA_ROOT/media"
 BACKREST_REPOS_ROOT="${BACKREST_REPOS_ROOT:-/srv/backups}"
 
-echo ">>> Ensuring data directories under $DATA_ROOT, $SYNCTHING_DATA_ROOT, $IMMICH_UPLOAD_LOCATION, $BACKREST_REPOS_ROOT, and $MEDIA_ROOT ..."
+echo ">>> Ensuring data directories under $DATA_ROOT and $BACKREST_REPOS_ROOT ..."
 DIRS=(
   "$DATA_ROOT/postgres/data"
   "$DATA_ROOT/postgres/backups"
@@ -53,14 +51,9 @@ DIRS=(
   "$DATA_ROOT/backrest/tmp"
   "$DATA_ROOT/backrest/rclone"
   "$BACKREST_REPOS_ROOT"
-  "$DATA_ROOT/syncthing"
-  "$SYNCTHING_DATA_ROOT"
   "$DATA_ROOT/immich/postgres"
   "$DATA_ROOT/immich/backups"
   "$DATA_ROOT/immich/model-cache"
-  "$IMMICH_UPLOAD_LOCATION"
-  "$DATA_ROOT/jellyfin/config"
-  "$DATA_ROOT/jellyfin/cache"
   "$DATA_ROOT/navidrome"
   "$DATA_ROOT/qbittorrent"
   "$DATA_ROOT/new-api/data"
@@ -78,8 +71,6 @@ DIRS=(
   "$DATA_ROOT/portainer"
   "$DATA_ROOT/zot"
   "$DATA_ROOT/lunatv-kvrocks"
-  "$MEDIA_ROOT/downloads"
-  "$MEDIA_ROOT/music"
 )
 
 for d in "${DIRS[@]}"; do
@@ -87,6 +78,35 @@ for d in "${DIRS[@]}"; do
     sudo mkdir -p "$d"
   fi
 done
+
+# Keep Syncthing identity files outside the synced data tree.
+for d in "$DATA_ROOT/syncthing" "$DATA_ROOT/syncthing/config" "$DATA_ROOT/syncthing/data"; do
+  if [ ! -d "$d" ]; then
+    sudo install -d -m 0700 -o "${PUID:-1000}" -g "${PGID:-1000}" "$d"
+  fi
+done
+
+if [ ! -d "$DATA_ROOT/immich/assets" ]; then
+  sudo install -d -m 0755 -o "${PUID:-1000}" -g "${PGID:-1000}" "$DATA_ROOT/immich/assets"
+fi
+
+# Only set ownership on new directories. Preserve existing permissions and ACLs.
+for d in "$DATA_ROOT/jellyfin/config" "$DATA_ROOT/jellyfin/cache"; do
+  if [ ! -d "$d" ]; then
+    sudo install -d -m 0750 -o "${PUID:-1000}" -g "${PGID:-1000}" "$d"
+  fi
+done
+
+for d in "$MEDIA_DIR" "$MEDIA_DIR"/{movies,tv,music,downloads,downloads/complete,downloads/incomplete}; do
+  if [ ! -d "$d" ]; then
+    sudo install -d -m 2770 -o "${PUID:-1000}" -g "${PGID:-1000}" "$d"
+  fi
+done
+
+# Ensure the read-only Kiwix mount is owned by the configured application user.
+if [ ! -d "$DATA_ROOT/kiwix" ]; then
+  sudo install -d -m 0700 -o "${PUID:-1000}" -g "${PGID:-1000}" "$DATA_ROOT/kiwix"
+fi
 
 if [ ! -f prometheus/uptime_kuma.key ]; then
   echo ">>> Creating placeholder prometheus/uptime_kuma.key (replace with Uptime Kuma API key)"

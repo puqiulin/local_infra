@@ -131,3 +131,33 @@ The `cd` FRP server must include `{ single = 7021 }` in its `allowPorts` list.
 Restrict port `7021` to loopback on `cd` and serve Jellyfin over HTTPS via
 Nginx (`https://jellyfin.sprite3366.cn`) with WebSocket support (`/socket`) and
 `proxy_buffering off`.
+
+## Kiwix
+
+[HTTPS library](https://kiwix.sprite3366.cn/) · [Media setup](../MEDIA_STACK.md#kiwix-offline-library)
+
+Nginx on `cd` requires HTTP Basic authentication over TLS for the entire
+site, including the catalog and article URLs. The hash file is separate from
+the Beelink data. On a new edge host, provision `/etc/nginx/kiwix.htpasswd`
+with a crypt-compatible hash, owner `root:www-data` and mode `0640` before
+reloading Nginx. Keep the password out of the repository. Nginx strips
+the Authorization header before forwarding requests to Kiwix.
+
+1. On `cd`, enable `kiwix-frp-guard.service` before opening the tunnel. Its
+   nftables rule drops TCP traffic to port 7023 arriving outside loopback
+   for both IPv4 and IPv6. Keep this port closed in the cloud firewall.
+2. Include `{ single = 7023 }` in `allowPorts` in `/etc/frp/frps.toml`.
+   Verify with `frps verify -c /etc/frp/frps.toml`. Restarting frps briefly
+   interrupts other tunnels, including SSH to Beelink.
+3. On Beelink, start `docker compose up -d kiwix` and install
+   [kiwix.toml](kiwix.toml) as `~/.config/frp/proxies/kiwix.toml` with mode
+   `0600`. Run `~/.local/bin/frpc verify -c ~/.config/frp/frpc.toml` and
+   `systemctl --user restart frpc`. Reconnect if using the SSH tunnel.
+4. On `cd`, Nginx redirects HTTP to HTTPS except for Certbot challenges
+   under `/var/www/kiwix-acme`. The HTTPS site forwards to
+   `127.0.0.1:7023`, which reaches `127.0.0.1:8080` on Beelink.
+   See the [Nginx example](../nginx/cd-server.conf.example).
+
+An anonymous request should return HTTP 401. To check the catalog,
+run `curl -fsS --user oneday https://kiwix.sprite3366.cn/catalog/v2/entries`
+and enter the password when prompted.

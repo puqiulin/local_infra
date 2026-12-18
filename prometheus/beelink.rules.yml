@@ -1,0 +1,116 @@
+groups:
+  - name: beelink
+    interval: 30s
+    rules:
+      - alert: TargetDown
+        expr: "up == 0"
+        for: 5m
+        labels:
+          severity: critical
+          host: beelink
+        annotations:
+          summary: "Prometheus cannot scrape {{ $labels.job }} on {{ $labels.instance }}."
+      - alert: HighCPU
+        expr: "100 * (1 - avg by(instance) (rate(node_cpu_seconds_total{job=\"node_exporter\",mode=\"idle\"}[5m])) - avg by(instance) (rate(node_cpu_seconds_total{job=\"node_exporter\",mode=\"iowait\"}[5m]))) > 85"
+        for: 15m
+        labels:
+          severity: warning
+          host: beelink
+        annotations:
+          summary: "CPU work has exceeded 85% for 15 minutes."
+      - alert: CpuOverheating
+        expr: "max by(instance) (node_hwmon_temp_celsius * on(job,instance,chip) group_left() node_hwmon_chip_names{chip_name=\"k10temp\"}) > 90"
+        for: 10m
+        labels:
+          severity: critical
+          host: beelink
+        annotations:
+          summary: "Ryzen temperature has exceeded 90 C for 10 minutes."
+      - alert: LowAvailableMemory
+        expr: "node_memory_MemAvailable_bytes{job=\"node_exporter\"} < 3 * 1024^3"
+        for: 10m
+        labels:
+          severity: warning
+          host: beelink
+        annotations:
+          summary: "Less than 3 GiB of available RAM remains."
+      - alert: RootFilesystemFilling
+        expr: "1 - node_filesystem_avail_bytes{job=\"node_exporter\",mountpoint=\"/\"} / node_filesystem_size_bytes{job=\"node_exporter\",mountpoint=\"/\"} > 0.8"
+        for: 10m
+        labels:
+          severity: warning
+          host: beelink
+        annotations:
+          summary: "Root filesystem has less than 20% available."
+      - alert: HighIOWait
+        expr: "avg by(instance) (rate(node_cpu_seconds_total{job=\"node_exporter\",mode=\"iowait\"}[5m])) > 0.10"
+        for: 10m
+        labels:
+          severity: warning
+          host: beelink
+        annotations:
+          summary: "CPU I/O wait has exceeded 10% for 10 minutes."
+      - alert: ImmichEncodingStalled
+        expr: "beelink_immich_oldest_output_age_seconds > 1800"
+        for: 1m
+        labels:
+          severity: warning
+          host: beelink
+        annotations:
+          summary: "An active Immich FFmpeg process has not updated its output for over 30 minutes."
+      - alert: KumaMonitorDown
+        expr: "max by(monitor_name) (monitor_status{job=\"uptime_kuma\"} == 0)"
+        for: 5m
+        labels:
+          severity: critical
+          host: beelink
+        annotations:
+          summary: "Kuma reports {{ $labels.monitor_name }} down."
+      - alert: KumaMetricsMissing
+        expr: "absent(monitor_status{job=\"uptime_kuma\"}) and on() (up{job=\"uptime_kuma\"} == 1)"
+        for: 10m
+        labels:
+          severity: warning
+          host: beelink
+        annotations:
+          summary: "Kuma is reachable but no monitor status metrics are available."
+      - alert: DatabaseExporterDisconnected
+        expr: "(pg_up == 0) or (redis_up == 0)"
+        for: 5m
+        labels:
+          severity: critical
+          host: beelink
+        annotations:
+          summary: "{{ $labels.job }} cannot connect to its database."
+      - alert: HostNetworkMetricsMissing
+        expr: "absent(node_network_receive_bytes_total{device=~\"wlp2s0|enp1s0\"})"
+        for: 5m
+        labels:
+          severity: warning
+          host: beelink
+        annotations:
+          summary: "No host Wi-Fi or Ethernet byte counters are available."
+      - alert: SystemOutOfMemory
+        expr: "increase(node_vmstat_oom_kill[10m]) > 0"
+        for: 0m
+        labels:
+          severity: critical
+          host: beelink
+        annotations:
+          summary: "The kernel terminated a process due to memory pressure."
+      - alert: MetricsRuleErrors
+        expr: "increase(prometheus_rule_evaluation_failures_total[10m]) > 0"
+        for: 1m
+        labels:
+          severity: warning
+          host: beelink
+        annotations:
+          summary: "Prometheus encountered an alert rule evaluation error."
+      - alert: ImmichProbeError
+        expr: "beelink_immich_probe_errors > 0 or absent(beelink_immich_probe_errors)"
+        for: 5m
+        labels:
+          severity: warning
+          host: beelink
+        annotations:
+          summary: "The Immich encode progress check cannot read process information."

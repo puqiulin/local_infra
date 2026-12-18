@@ -1,0 +1,12 @@
+[[proxies]]
+name = "kiwix"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8080
+remotePort = 7023
+
+healthCheck.type = "http"
+healthCheck.path = "/"
+healthCheck.intervalSeconds = 10
+healthCheck.maxFailed = 3
+healthCheck.timeoutSeconds = 3

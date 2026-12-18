@@ -24,7 +24,7 @@ services:
       - "127.0.0.1:2283:2283/tcp"
       - "${LAN_BIND_IP:?LAN_BIND_IP must be set}:2283:2283/tcp"
     volumes:
-      - ${IMMICH_UPLOAD_LOCATION:-/srv/immich}:/data
+      - ${DATA_ROOT:-/srv/appdata}/immich/assets:/data
       - /etc/localtime:/etc/localtime:ro
     depends_on:
       immich-redis:
