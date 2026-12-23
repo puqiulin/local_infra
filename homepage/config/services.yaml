@@ -11,6 +11,12 @@
         description: Continuous file synchronization via FRP
         server: local
         container: syncthing
+    - OpenCloud:
+        icon: mdi-cloud-lock
+        href: https://opencloud.sprite3366.cn
+        description: Private file storage and sharing
+        server: local
+        container: opencloud
     - Immich:
         icon: immich.png
         href: https://immich.sprite3366.cn

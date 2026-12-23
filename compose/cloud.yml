@@ -4,7 +4,90 @@ x-logging: &default-logging
     max-size: "50m"
     max-file: "3"
 
+# OpenCloud 9.3.0. Keep the isolated preview worker on the same release.
+x-opencloud-image: &opencloud-image opencloudeu/opencloud-rolling:9.3.0@sha256:2d3d00e9715293da453c06a5120624eb502fc78ecfe82226da6cb56ff0963278
+
+secrets:
+  opencloud_admin_password:
+    environment: OPENCLOUD_ADMIN_PASSWORD
+
+networks:
+  opencloud:
+  opencloud-thumbnails:
+    internal: true
+
 services:
+  opencloud:
+    profiles: ["cloud"]
+    image: *opencloud-image
+    container_name: opencloud
+    user: "${PUID:-1000}:${PGID:-1000}"
+    restart: unless-stopped
+    logging: *default-logging
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ ! -f /etc/opencloud/opencloud.yaml ]; then
+          password=$$(cat /run/secrets/opencloud_admin_password)
+          IDM_ADMIN_PASSWORD="$${password:?Set OPENCLOUD_ADMIN_PASSWORD in .env}" opencloud init --insecure=false --quiet
+        fi
+        exec opencloud server
+    secrets:
+      - opencloud_admin_password
+    environment:
+      OC_URL: https://opencloud.sprite3366.cn
+      OC_INSECURE: "false"
+      PROXY_HTTP_ADDR: 0.0.0.0:9200
+      PROXY_TLS: "false"
+      PROXY_ENABLE_BASIC_AUTH: "false"
+      IDM_CREATE_DEMO_USERS: "false"
+      OC_ENABLE_GUEST_LINKS: "false"
+      OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD: "true"
+      OC_SHARING_PUBLIC_WRITEABLE_SHARE_MUST_HAVE_PASSWORD: "true"
+      OC_EXCLUDE_RUN_SERVICES: thumbnails
+      WEBDAV_THUMBNAILS_GENERATOR_URL: http://opencloud-thumbnails:9186
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - ${DATA_ROOT:-/srv/appdata}/opencloud/config:/etc/opencloud
+      - ${DATA_ROOT:-/srv/appdata}/opencloud/data:/var/lib/opencloud
+    networks:
+      - opencloud
+      - opencloud-thumbnails
+    depends_on:
+      opencloud-thumbnails:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "opencloud", "proxy", "health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  opencloud-thumbnails:
+    profiles: ["cloud"]
+    image: *opencloud-image
+    user: "${PUID:-1000}:${PGID:-1000}"
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["thumbnails", "server"]
+    environment:
+      THUMBNAILS_HTTP_ADDR: 0.0.0.0:9186
+      MICRO_REGISTRY: memory
+    networks:
+      - opencloud-thumbnails
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "opencloud", "thumbnails", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
   syncthing:
     profiles: ["cloud"]
     image: syncthing/syncthing@sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078

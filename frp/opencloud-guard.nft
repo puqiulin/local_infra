@@ -1,0 +1,8 @@
+table inet opencloud_guard
+flush table inet opencloud_guard
+table inet opencloud_guard {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname != "lo" tcp dport 7024 counter drop
+  }
+}

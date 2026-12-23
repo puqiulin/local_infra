@@ -25,6 +25,46 @@ The FRP tunnel exposes only the Web GUI (`8384/tcp`). Fast LAN sync runs
 directly on `22000/tcp`, `22000/udp`, and `21027/udp`; off-LAN peers sync via
 Syncthing global discovery and encrypted relays.
 
+## OpenCloud
+
+[OpenCloud](https://opencloud.sprite3366.cn/) uses its own OpenID Connect
+sign-in. Nginx must pass the Authorization header through for sync clients
+and WebDAV. Demo accounts and guest links are disabled. Public shares
+require a password.
+
+On a fresh host, set `OPENCLOUD_ADMIN_PASSWORD` in the private `.env`
+and keep the encrypted `.env.enc` in sync. Run `scripts/bootstrap.sh` to
+prepare the private directories, then `docker compose up -d opencloud`.
+The first run creates the `admin` account. Change its password in OpenCloud.
+Editing the environment later does not reset an existing account.
+
+Keep `$DATA_ROOT/opencloud/config` and `$DATA_ROOT/opencloud/data` together
+when backing up or restoring. Both are under the existing Restic backup
+root. The thumbnail worker runs on an internal network with no file mounts.
+
+1. On `cd`, install [opencloud-guard.nft](opencloud-guard.nft) in `/etc/frp/`
+   and [opencloud-frp-guard.service](opencloud-frp-guard.service) in
+   `/etc/systemd/system/`. Run `systemctl daemon-reload` and
+   `systemctl enable --now opencloud-frp-guard.service`. Check
+   `nft list table inet opencloud_guard` before allowing TCP 7024 in FRP.
+   Keep the port closed in the cloud firewall.
+2. Add `{ single = 7024 }` to `allowPorts` in `/etc/frp/frps.toml` and run
+   `frps verify -c /etc/frp/frps.toml`. Restart `frps` to apply the change.
+   This briefly disconnects all tunnels, including SSH to Beelink.
+3. On Beelink, install [opencloud.toml](opencloud.toml) as
+   `~/.config/frp/proxies/opencloud.toml` with mode `0600`. Verify with
+   `~/.local/bin/frpc verify -c ~/.config/frp/frpc.toml` and run
+   `systemctl --user restart frpc`. The TLS-enabled client forwards
+   `127.0.0.1:7024` on `cd` to `127.0.0.1:9200` on Beelink.
+4. On `cd`, use the OpenCloud section of the [Nginx example](../nginx/cd-server.conf.example)
+   with `opencloud.example.com` replaced by `opencloud.sprite3366.cn`.
+   Enable the HTTP block first and create `/var/www/opencloud-acme`. Run
+   `certbot certonly --webroot -w /var/www/opencloud-acme -d opencloud.sprite3366.cn`,
+   then enable the map and HTTPS block. Test with `nginx -t` before each reload.
+
+Verify that `/.well-known/openid-configuration` advertises the HTTPS site as
+issuer and that an anonymous GET to `/graph/v1.0/me` returns HTTP 401.
+
 ## Portainer
 
 Start Portainer and install its proxy definition:

@@ -1,0 +1,12 @@
+[Unit]
+Description=Restrict the OpenCloud FRP port to the local Nginx proxy
+Before=frps.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/frp/opencloud-guard.nft
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

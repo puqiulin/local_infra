@@ -79,6 +79,13 @@ for d in "${DIRS[@]}"; do
   fi
 done
 
+# OpenCloud stores signing keys and account data in these directories.
+for d in "$DATA_ROOT/opencloud" "$DATA_ROOT/opencloud/config" "$DATA_ROOT/opencloud/data"; do
+  if [ ! -d "$d" ]; then
+    sudo install -d -m 0700 -o "${PUID:-1000}" -g "${PGID:-1000}" "$d"
+  fi
+done
+
 # Keep Syncthing identity files outside the synced data tree.
 for d in "$DATA_ROOT/syncthing" "$DATA_ROOT/syncthing/config" "$DATA_ROOT/syncthing/data"; do
   if [ ! -d "$d" ]; then
